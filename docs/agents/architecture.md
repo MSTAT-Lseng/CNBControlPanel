@@ -3,7 +3,7 @@
 > Read when locating modules or changing service composition and dependency injection.
 > These instructions supplement the root [AGENTS.md](<../../AGENTS.md>); all global constraints still apply.
 
-The application is strictly partitioned into **five independent services** plus a thin Expo Router entry layer and a zero-logic TypeScript contract layer:
+The application is strictly partitioned into **six independent services** plus a thin Expo Router entry layer and a zero-logic TypeScript contract layer:
 
 ```text
 CNBControlPanel/
@@ -17,9 +17,9 @@ CNBControlPanel/
 ├── assets/                           # PNG icons/splash generated from logo.svg
 └── src/
     ├── contracts/                    # Pure TypeScript types & port interfaces (NO runtime code)
-    │   ├── domain.ts                 # Account, UsageSnapshot, Workspace, AppSettings, LogEntry
+    │   ├── domain.ts                 # Account, UsageSnapshot, Workspace, ServerStatusSnapshot, AppSettings, LogEntry
     │   ├── results.ts                # Structured ServiceResult<T>, ErrorCode
-    │   └── ports.ts                  # LogReporter, StoragePort, ParserPort, WorkspaceParserPort, ExchangePort
+    │   └── ports.ts                  # LogReporter, StoragePort, ParserPort, WorkspaceParserPort, StatusMonitorPort, ExchangePort
     ├── app/                          # Thin Expo Router file-system routes (UI routing shell ONLY)
     │   ├── _layout.tsx               # Root Stack (hosts (tabs) + standalone native-header pages)
     │   ├── (tabs)/
@@ -32,7 +32,8 @@ CNBControlPanel/
     │   ├── workspaces.tsx            # Standalone per-user recent containers (up to 5/user) page
     │   ├── workspace-history.tsx     # Standalone paginated container list ("查看更多") page
     │   ├── workspace-logs.tsx        # Standalone container build log page (native Stack header)
-    │   └── logs.tsx                  # Standalone Log viewer page (native Stack header)
+    │   ├── logs.tsx                  # Standalone Log viewer page (native Stack header)
+    │   └── status-monitor.tsx        # Standalone Status Monitor page (native Stack header)
     └── services/
         ├── ui/                       # [Service 1] User Interface Service
         │   ├── theme/
@@ -51,25 +52,30 @@ CNBControlPanel/
         │   ├── index.ts
         │   ├── validator.ts
         │   ├── transactions.ts
+        │   ├── statusMonitor.ts            # Status monitor address persistence & transition-logged polling
         │   ├── backup.ts                   # Account backup export/import serialization & validation
         │   ├── scheduler.ts
         │   ├── logCleanupScheduler.ts
         │   └── logger/
         │       ├── index.ts
         │       └── logDatabase.ts
-        └── workspace-parser/         # [Service 5] Cloud Native Dev Parser Service
-            ├── index.ts              # Exposes createWorkspaceParserService(logger) -> WorkspaceParserPort
+        ├── workspace-parser/         # [Service 5] Cloud Native Dev Parser Service
+        │   ├── index.ts              # Exposes createWorkspaceParserService(logger) -> WorkspaceParserPort
+        │   ├── httpClient.ts
+        │   ├── sanitizer.ts
+        │   └── workspaceApi.ts
+        └── status-monitor/           # [Service 6] Status Monitor Service
+            ├── index.ts              # Exposes createStatusMonitorService(logger) -> StatusMonitorPort
             ├── httpClient.ts
-            ├── sanitizer.ts
-            └── workspaceApi.ts
+            └── statusParser.ts
 ```
 
 ## Dependency Rules
 
-The authoritative dependency matrix and modification boundaries are in the root [AGENTS.md](<../../AGENTS.md>).
+The authoritative dependency rules and modification boundaries are in the root [AGENTS.md](<../../AGENTS.md>).
 
 **How Logging Stays Decoupled Without Circular Imports:**
 - `src/contracts/ports.ts` defines a pure TypeScript interface `LogReporter` (`verbose`, `info`, `warn`, `error`).
-- `exchange` instantiates `storage`, `parser`, and `workspace-parser` via factory functions (`createStorageService(logger)`, `createParserService(logger)`, and `createWorkspaceParserService(logger)`), injecting a bound `LogReporter` instance.
-- Consequently, `storage`, `parser`, and `workspace-parser` **never** import `exchange`, `ui`, or each other, yet every single operation inside all five services emits structured `V`/`I`/`W`/`E` logs into the Exchange Log Subsystem.
+- `exchange` instantiates `storage`, `parser`, `workspace-parser`, and `status-monitor` via factory functions (`createStorageService(logger)`, `createParserService(logger)`, `createWorkspaceParserService(logger)`, and `createStatusMonitorService(logger)`), injecting a bound `LogReporter` instance.
+- Consequently, `storage`, `parser`, `workspace-parser`, and `status-monitor` **never** import `exchange`, `ui`, or each other, yet every single operation across all six services can emit structured `V`/`I`/`W`/`E` logs into the Exchange Log Subsystem.
 - `ui` reports UI interaction and lifecycle logs through `exchange.reportUiLog(...)`.

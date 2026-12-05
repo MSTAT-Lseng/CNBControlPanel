@@ -12,24 +12,21 @@
 2. **Expo Go compatibility:** Every dependency must be natively bundled in Expo Go SDK 58. Do not introduce custom native Swift/Obj-C modules or incompatible plugins. Do **not** enable `requireAuthentication: true` on `expo-secure-store` or rely on OS-killed `BGTaskScheduler` execution requiring a custom dev build.
 3. **Static verification first:** Use TypeScript, ESLint, and architectural boundary checks; avoid dynamic debugging unless strictly unavoidable. **Never start, build, or debug Expo Web**, including `npx expo start --web`, `npx expo export --platform web`, or browser-based app debugging.
 4. **Language:** All source comments, JSDoc, and inline engineering notes must be **English** (including every `//` and `/* ... */` comment in `.ts`/`.tsx`). User-facing UI strings remain Simplified Chinese (`zh-CN`).
-5. **Read-only CNB access:** Both parsers query live `https://cnb.cool` read-only `GET` endpoints using `fetch` with `credentials: 'omit'` to prevent cross-account cookie leakage through iOS `NSHTTPCookieStorage`.
+5. **Read-only remote access:** Both CNB parsers query live `https://cnb.cool` read-only `GET` endpoints, and `status-monitor` queries a user-configured `/api/status` endpoint via read-only `GET`. All three use `fetch` with `credentials: 'omit'` to prevent cross-account cookie leakage through iOS `NSHTTPCookieStorage`.
 6. **Credential safety:** Never log raw Cookies or secrets. Store account secrets through SecureStore, not plaintext SQLite. Account backup files intentionally contain plaintext Cookies: warn before export and log counts only. Stage logs must be credential-redacted; build config summaries must never expose `env` values.
-7. **Strict modification isolation:** `ui`, `storage`, `parser`, and `workspace-parser` work must stay within the respective service directory, aside from necessary shared contracts, router shell, and global configuration (for example [ESLint config](<eslint.config.js>) and [boundary checker](<scripts/check-boundaries.mjs>)). Modifying another service's source is forbidden. `exchange` may adjust interface-exchange glue where needed, but not other services' core code.
-8. **Core architecture:** Five isolated services; a thin Expo Router shell; contracts containing **only `type` and `interface` declarations**, with zero runtime code. Preserve the dependency matrix below.
+7. **Strict modification isolation:** `ui`, `storage`, `parser`, `workspace-parser`, and `status-monitor` work must stay within the respective service directory, aside from necessary shared contracts, router shell, and global configuration (for example [ESLint config](<eslint.config.js>) and [boundary checker](<scripts/check-boundaries.mjs>)). Modifying another service's source is forbidden. `exchange` may adjust interface-exchange glue where needed, but not other services' core code.
+8. **Core architecture:** Six isolated services; a thin Expo Router shell; contracts containing **only `type` and `interface` declarations**, with zero runtime code. Preserve the dependency rules below.
 9. **UI guardrails:** No `RefreshControl` on the four main tabs. Do not introduce `expo-glass-effect` or `expo-blur`; use native tabs for iOS 26 Liquid Glass.
 
-## 2. Dependency & Access Matrix (Strictly Enforced)
+## 2. Dependency & Access Rules (Strictly Enforced)
 
-| Caller \ Target | `contracts` | `services/ui` | `services/storage` | `services/parser` | `services/workspace-parser` | `services/exchange` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `src/app/*` (Router Shell) | Allowed | Allowed | **FORBIDDEN** | **FORBIDDEN** | **FORBIDDEN** | **FORBIDDEN** |
-| `src/services/ui/*` | Allowed | Self | **FORBIDDEN** | **FORBIDDEN** | **FORBIDDEN** | Allowed |
-| `src/services/storage/*` | Allowed | **FORBIDDEN** | Self | **FORBIDDEN** | **FORBIDDEN** | **FORBIDDEN** |
-| `src/services/parser/*` | Allowed | **FORBIDDEN** | **FORBIDDEN** | Self | **FORBIDDEN** | **FORBIDDEN** |
-| `src/services/workspace-parser/*` | Allowed | **FORBIDDEN** | **FORBIDDEN** | **FORBIDDEN** | Self | **FORBIDDEN** |
-| `src/services/exchange/*` | Allowed | **FORBIDDEN** | Allowed | Allowed | Allowed | Self |
+- **`src/contracts/*`** contains only TypeScript `type`/`interface` declarations and may only import from `contracts`.
+- **`src/app/*` (Router Shell)** may only import `contracts` and `services/ui` (never `exchange` or any leaf service).
+- **`src/services/ui/*`** may only import `contracts`, itself, and `services/exchange` (never leaf services directly).
+- **`src/services/exchange/*`** may import `contracts`, itself, and all leaf services (`storage`, `parser`, `workspace-parser`, `status-monitor`), but never `services/ui` or `src/app/*`.
+- **All leaf services** (`storage`, `parser`, `workspace-parser`, `status-monitor`, and any future non-UI/non-exchange service) are strictly isolated: each may only import `contracts` and itself — never `exchange`, `ui`, `app`, or other leaf services.
 
-`exchange` instantiates `storage`, `parser`, and `workspace-parser` through factories and injects the `LogReporter` interface from [ports.ts](<src/contracts/ports.ts>). These services never import `exchange` or each other. All five services emit structured `V`/`I`/`W`/`E` logs; UI logs through `exchange.reportUiLog(...)`. The log subsystem uses a separate database from application storage.
+`exchange` instantiates each leaf service through a factory and injects `LogReporter` from [ports.ts](<src/contracts/ports.ts>). All services emit structured `V`/`I`/`W`/`E` logs (UI logs via `exchange.reportUiLog(...)`) into a log database separate from application storage.
 
 ## 3. Read Detailed Instructions On Demand
 
@@ -44,6 +41,7 @@
 | Change `src/services/exchange/`, validation, account transactions, caching, backups, logs, or schedulers | [Exchange & logging](<docs/agents/exchange.md>) |
 | Change `src/services/ui/` or `src/app/`, screens, components, hooks, navigation, or layout | [UI & router shell](<docs/agents/ui.md>) |
 | Change `src/services/workspace-parser/`, container lists, pagination, build/stage logs, or sanitization | [Workspace parser](<docs/agents/workspace-parser.md>) |
+| Change `src/services/status-monitor/`, `/api/status` HTTP polling client, or health payload decoding | [Status monitor](<docs/agents/status-monitor.md>) |
 
 ### Tasks Spanning Multiple Topics
 
@@ -51,6 +49,7 @@
 - For shared interface/data-shape changes, also read the contracts guide and the affected producer/consumer service guides.
 - Account backup changes: read contracts, exchange, and UI; also read storage if persistence is affected.
 - Container history or build/stage log changes: read workspace parser, exchange, and UI; also read contracts when the exposed data changes.
+- Status monitor changes: read status monitor, exchange, and UI; also read contracts when the exposed data changes and storage if persistence changes.
 - Refresh or log-retention settings: read exchange and UI; also read contracts when settings fields change.
 - Pure documentation or global configuration work needs only the guides relevant to the change; do not load unrelated service specifications.
 

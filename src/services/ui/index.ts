@@ -14,3 +14,4 @@ export { WorkspacesScreen } from './screens/WorkspacesScreen';
 export { WorkspaceHistoryScreen } from './screens/WorkspaceHistoryScreen';
 export { WorkspaceLogsScreen } from './screens/WorkspaceLogsScreen';
 export { LogsScreen } from './screens/LogsScreen';
+export { StatusMonitorScreen } from './screens/StatusMonitorScreen';

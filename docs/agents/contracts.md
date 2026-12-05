@@ -65,7 +65,7 @@ Key domain models:
   - `AccountBackupEntry`: `{ username: string; cookie: string; remark: string; createdAt: number; updatedAt: number; lastSyncedAt: number | null }` – account profiles plus plaintext Cookies; no settings, caches, or logs.
   - `AccountImportSummary`: `{ total: number; created: number; updated: number; skipped: number; failed: { username: string; message: string }[] }`
 - `LogLevel`: `'V' | 'I' | 'W' | 'E'`
-- `ServiceSource`: `'UI' | 'Storage' | 'Parser' | 'WorkspaceParser' | 'Exchange'`
+- `ServiceSource`: `'UI' | 'Storage' | 'Parser' | 'WorkspaceParser' | 'StatusMonitor' | 'Exchange'`
 - `LogEntry`:
   ```ts
   export interface LogEntry {
@@ -88,3 +88,10 @@ Key domain models:
   - `WorkspaceBuildConfigSummary`: `{ image?: string; stages: string[]; envKeys: string[] }` (key names only; raw `env` values are never exposed)
   - `WorkspaceBuildLogDetail`: `{ sn: string; slug: string; title: string; event: string; sha: string; buildStatus: BuildResultStatus; startTimestamp: number; endTimestamp: number; durationMs: number; canRebuild: boolean; logRetentionDays: number; buildLogUrl: string; pipelineId: string; image?: string; cpus?: number; isGpu?: boolean; metricCoreHours?: number; ip?: string; port?: number; aiUsage?: { totalTokens: number; totalMilliCredit: number }; stages: WorkspaceStageSummary[]; configSummary?: WorkspaceBuildConfigSummary; fetchedAt: number }`
   - `WorkspaceStageLog`: `{ id: string; name: string; status: BuildResultStatus; durationMs: number; startTime: number; endTime: number; error: string; lines: string[] }` (ANSI-stripped and credential-redacted lines)
+- **Status Monitor Contracts (`StatusMonitorPort` & `ExchangePort` domain models):**
+  - `MonitorRunStatus`: `'healthy' | 'recovered' | 'recovery_failed' | 'dry_run' | 'cooldown' | 'no_samples' | 'failed' | 'cancelled' | 'unknown'`
+  - `MonitorRunHealth`: `{ healthy: boolean | null; healthyCount: number | null; unhealthyCount: number | null; attempts: number | null }`
+  - `MonitorRun`: `{ startedAt: number | null; finishedAt: number | null; durationMs: number | null; status: MonitorRunStatus; rawStatus: string; health: MonitorRunHealth | null; error?: string; stopCount?: number }`
+  - `ServerStatusSnapshot`: `{ endpoint: string; serviceStartedAt: number | null; currentRun: MonitorRun | null; runs: MonitorRun[]; fetchedAt: number }`
+  - `StatusMonitorConfig`: `{ baseUrl: string; updatedAt: number | null }`
+  - `StatusMonitorConfigInput`: `{ baseUrl: string }`

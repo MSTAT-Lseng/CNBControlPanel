@@ -27,3 +27,4 @@
 - `usage_cache`: Latest `UsageSnapshot` keyed by `username`
 - `workspace_cache`: Latest `WorkspaceListSnapshot` keyed by `username`
 - `settings`: App configuration keyed by `'app_settings'`
+- `status_monitor`: User-configured status monitor address (`StatusMonitorConfig`) keyed by `'config'`

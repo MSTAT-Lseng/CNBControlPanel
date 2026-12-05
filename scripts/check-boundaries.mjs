@@ -1,7 +1,7 @@
 /**
  * Static architecture & policy verifier for CNBControlPanel.
  * Checks:
- *  1. Strict 5-service import isolation matrix across all src/ files.
+ *  1. Strict 6-service import isolation matrix across all src/ files.
  *  2. Zero runtime imports in src/contracts/.
  *  3. English-only comments across all .ts/.tsx files in src/.
  *  4. No RefreshControl in the main tab screens & no Liquid Glass libraries outside NativeTabs.
@@ -20,7 +20,15 @@ const ALLOWED_LAYERS = {
   storage: new Set(['contracts', 'storage']),
   parser: new Set(['contracts', 'parser']),
   'workspace-parser': new Set(['contracts', 'workspace-parser']),
-  exchange: new Set(['contracts', 'storage', 'parser', 'workspace-parser', 'exchange']),
+  'status-monitor': new Set(['contracts', 'status-monitor']),
+  exchange: new Set([
+    'contracts',
+    'storage',
+    'parser',
+    'workspace-parser',
+    'status-monitor',
+    'exchange',
+  ]),
 };
 
 function walkFiles(dir) {
@@ -44,6 +52,7 @@ function classifyFileLayer(filePath) {
   if (rel.startsWith('services/storage/')) return 'storage';
   if (rel.startsWith('services/parser/')) return 'parser';
   if (rel.startsWith('services/workspace-parser/')) return 'workspace-parser';
+  if (rel.startsWith('services/status-monitor/')) return 'status-monitor';
   if (rel.startsWith('services/exchange/')) return 'exchange';
   return 'unknown';
 }
@@ -66,6 +75,9 @@ function resolveImportLayer(fromFile, specifier) {
   if (targetRel === 'services/parser' || targetRel.startsWith('services/parser/')) return 'parser';
   if (targetRel === 'services/workspace-parser' || targetRel.startsWith('services/workspace-parser/')) {
     return 'workspace-parser';
+  }
+  if (targetRel === 'services/status-monitor' || targetRel.startsWith('services/status-monitor/')) {
+    return 'status-monitor';
   }
   if (targetRel === 'services/exchange' || targetRel.startsWith('services/exchange/')) return 'exchange';
   return 'unknown';

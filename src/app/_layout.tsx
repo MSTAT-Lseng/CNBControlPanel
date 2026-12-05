@@ -76,6 +76,13 @@ export default function RootLayout() {
             title: '运行日志',
           }}
         />
+        <Stack.Screen
+          name="status-monitor"
+          options={{
+            ...ios18NativeHeaderOptions,
+            title: '服务监控',
+          }}
+        />
       </Stack>
     </SafeAreaProvider>
   );

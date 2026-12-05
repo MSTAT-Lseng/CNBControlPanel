@@ -1,7 +1,7 @@
 /**
  * Public facade for the Update Exchange Service.
- * Instantiates isolated Storage, Parser, Workspace Parser, and Log subsystems
- * and exposes ExchangePort to UI.
+ * Instantiates isolated Storage, Parser, Workspace Parser, Status Monitor, and Log
+ * subsystems and exposes ExchangePort to UI.
  */
 
 import type {
@@ -19,7 +19,10 @@ import type {
   LogQueryFilter,
   LogUpdateInput,
   OverviewSummary,
+  ServerStatusSnapshot,
   ServiceResult,
+  StatusMonitorConfig,
+  StatusMonitorConfigInput,
   UpdateAccountInput,
   UsageSnapshot,
   UserUsageEntry,
@@ -32,10 +35,12 @@ import type {
 } from '@/contracts';
 import { createParserService } from '@/services/parser';
 import { createStorageService } from '@/services/storage';
+import { createStatusMonitorService } from '@/services/status-monitor';
 import { createWorkspaceParserService } from '@/services/workspace-parser';
 import { LogSubsystem } from './logger';
 import { LogCleanupScheduler } from './logCleanupScheduler';
 import { RefreshScheduler } from './scheduler';
+import { StatusMonitorCoordinator } from './statusMonitor';
 import { ExchangeCoordinator } from './transactions';
 import { DEFAULT_APP_SETTINGS } from './validator';
 
@@ -53,6 +58,11 @@ const coordinator = new ExchangeCoordinator(
 );
 const uiLogger = logSubsystem.createReporter('UI');
 const schedulerLogger = logSubsystem.createReporter('Exchange');
+const statusMonitorCoordinator = new StatusMonitorCoordinator(
+  storageService,
+  createStatusMonitorService(logSubsystem.createReporter('StatusMonitor')),
+  schedulerLogger,
+);
 
 const scheduler = new RefreshScheduler(
   DEFAULT_APP_SETTINGS,
@@ -221,5 +231,19 @@ export const exchangeService: ExchangePort = {
     input: WorkspaceStageLogQueryInput,
   ): Promise<ServiceResult<WorkspaceStageLog>> {
     return coordinator.getWorkspaceStageLog(input);
+  },
+
+  getStatusMonitorConfig(): Promise<ServiceResult<StatusMonitorConfig>> {
+    return statusMonitorCoordinator.getConfig();
+  },
+
+  saveStatusMonitorConfig(
+    input: StatusMonitorConfigInput,
+  ): Promise<ServiceResult<StatusMonitorConfig>> {
+    return statusMonitorCoordinator.saveConfig(input);
+  },
+
+  fetchServerStatus(baseUrl: string): Promise<ServiceResult<ServerStatusSnapshot>> {
+    return statusMonitorCoordinator.fetchStatus(baseUrl);
   },
 };

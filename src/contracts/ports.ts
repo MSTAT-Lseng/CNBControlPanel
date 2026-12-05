@@ -16,6 +16,9 @@ import type {
   LogQueryFilter,
   LogUpdateInput,
   OverviewSummary,
+  ServerStatusSnapshot,
+  StatusMonitorConfig,
+  StatusMonitorConfigInput,
   UpdateAccountInput,
   UsageSnapshot,
   UserUsageEntry,
@@ -98,6 +101,15 @@ export interface WorkspaceParserPort {
   parseWorkspaceStageLog(input: WorkspaceStageLogInput): Promise<ServiceResult<WorkspaceStageLog>>;
 }
 
+export interface StatusMonitorFetchInput {
+  /** Fully normalized http(s) base URL without trailing slash or `/api/status` suffix. */
+  baseUrl: string;
+}
+
+export interface StatusMonitorPort {
+  fetchServerStatus(input: StatusMonitorFetchInput): Promise<ServiceResult<ServerStatusSnapshot>>;
+}
+
 export interface ExchangeUiState {
   initialized: boolean;
   isSyncing: boolean;
@@ -149,4 +161,10 @@ export interface ExchangePort {
   getWorkspaceStageLog(
     input: WorkspaceStageLogQueryInput,
   ): Promise<ServiceResult<WorkspaceStageLog>>;
+
+  getStatusMonitorConfig(): Promise<ServiceResult<StatusMonitorConfig>>;
+  saveStatusMonitorConfig(
+    input: StatusMonitorConfigInput,
+  ): Promise<ServiceResult<StatusMonitorConfig>>;
+  fetchServerStatus(baseUrl: string): Promise<ServiceResult<ServerStatusSnapshot>>;
 }

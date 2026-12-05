@@ -164,6 +164,11 @@ export function UsageScreen() {
     router.navigate('/(tabs)/accounts');
   };
 
+  const navigateToStatusMonitor = () => {
+    exchangeService.reportUiLog('I', 'ui.usage.openStatusMonitor', 'Opened status monitor page');
+    router.push('/status-monitor');
+  };
+
   if (usageList.length === 0) {
     return (
       <ScrollView
@@ -192,10 +197,10 @@ export function UsageScreen() {
         title="用量"
         actions={[
           {
-            id: 'go-accounts',
-            symbol: 'person.2',
-            accessibilityLabel: '管理账户',
-            onPress: navigateToAccounts,
+            id: 'go-status-monitor',
+            symbol: 'display',
+            accessibilityLabel: '服务监控',
+            onPress: navigateToStatusMonitor,
           },
         ]}
       />

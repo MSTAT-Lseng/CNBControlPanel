@@ -141,7 +141,13 @@ export interface AppSettings {
 
 export type LogLevel = 'V' | 'I' | 'W' | 'E';
 
-export type ServiceSource = 'UI' | 'Storage' | 'Parser' | 'WorkspaceParser' | 'Exchange';
+export type ServiceSource =
+  | 'UI'
+  | 'Storage'
+  | 'Parser'
+  | 'WorkspaceParser'
+  | 'StatusMonitor'
+  | 'Exchange';
 
 export interface LogEntry {
   id: string;
@@ -285,4 +291,54 @@ export interface WorkspaceStageLogQueryInput {
   pipelineId: string;
   stageId: string;
   status?: string;
+}
+
+/**
+ * Known run outcomes reported by a remote health monitor `/api/status` endpoint.
+ * Any unrecognized upstream value is normalized to 'unknown'.
+ */
+export type MonitorRunStatus =
+  | 'healthy'
+  | 'recovered'
+  | 'recovery_failed'
+  | 'dry_run'
+  | 'cooldown'
+  | 'no_samples'
+  | 'failed'
+  | 'cancelled'
+  | 'unknown';
+
+export interface MonitorRunHealth {
+  healthy: boolean | null;
+  healthyCount: number | null;
+  unhealthyCount: number | null;
+  attempts: number | null;
+}
+
+export interface MonitorRun {
+  startedAt: number | null;
+  finishedAt: number | null;
+  durationMs: number | null;
+  status: MonitorRunStatus;
+  rawStatus: string;
+  health: MonitorRunHealth | null;
+  error?: string;
+  stopCount?: number;
+}
+
+export interface ServerStatusSnapshot {
+  endpoint: string;
+  serviceStartedAt: number | null;
+  currentRun: MonitorRun | null;
+  runs: MonitorRun[];
+  fetchedAt: number;
+}
+
+export interface StatusMonitorConfig {
+  baseUrl: string;
+  updatedAt: number | null;
+}
+
+export interface StatusMonitorConfigInput {
+  baseUrl: string;
 }

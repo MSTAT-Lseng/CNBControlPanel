@@ -24,7 +24,7 @@
 4. **No Pull-to-Refresh on Main Tabs:**
    - None of the 4 main tabs (`概览`, `账户`, `用量`, `设置`) attach a `RefreshControl`. Data synchronization is triggered explicitly from the `账户` tab or via Settings auto-refresh.
 5. **Standalone Pages Use System Native Headers:**
-   - Independent pages (`新建账户` / `编辑账户`, `云原生开发容器`, `更多容器`, `构建日志`, and `运行日志`) push onto the root `<Stack>` above the tab bar with `headerShown: true`, `headerTransparent: false`, opaque iOS 18 `headerStyle`, native back button, and native right header action button(s).
+   - Independent pages (`新建账户` / `编辑账户`, `云原生开发容器`, `更多容器`, `构建日志`, `运行日志`, and `服务监控`) push onto the root `<Stack>` above the tab bar with `headerShown: true`, `headerTransparent: false`, opaque iOS 18 `headerStyle`, native back button, and native right header action button(s).
 
 ---
 
@@ -94,7 +94,7 @@ Used at the top of `概览`, `账户`, `用量`, and `设置`:
 - Right: Clean iOS 18 circular action button(s) (`36x36pt` circle in `bgCard` with subtle `hairlineWidth` border and shadow, SF Symbol `18pt` in `themeAccent` `#F76945`) aligned to the Large Title baseline:
   - **概览:** Quick-jump circular button (`person.2.fill`) to `账户` when accounts exist (hidden when empty).
   - **账户:** Two crisp circular buttons (`gap: 10`): **一键同步** (`arrow.triangle.2.circlepath`) and **新建账户** (`plus`).
-  - **用量:** Quick-jump circular button (`person.2`) to `账户` when accounts exist.
+  - **用量:** Circular monitor button (`display`) pushing `status-monitor` when accounts exist (hidden when empty).
   - **设置:** Clean title-only header (matching iOS Settings / App Store profile minimalism).
 
 ---
@@ -207,7 +207,7 @@ Pure iOS 18 System Settings Inset Grouped List style, ordered strictly from top 
     - `E` (Error): `#FF3B30` Red
   - Search input (`搜索操作、消息或详情`) directly below the level pills.
 - **Log List & Selection Copy:**
-  - Displays timestamp (`HH:mm:ss.SSS`), level pill (`V`/`I`/`W`/`E`), service source (`UI`/`Storage`/`Parser`/`WorkspaceParser`/`Exchange`), action, and message/details (`selectable` text).
+  - Displays timestamp (`HH:mm:ss.SSS`), level pill (`V`/`I`/`W`/`E`), service source (`UI`/`Storage`/`Parser`/`WorkspaceParser`/`StatusMonitor`/`Exchange`), action, and message/details (`selectable` text).
   - **Partial Copy:** Entering selection mode shows iOS circular checkboxes on each log row; a bottom action bar appears showing `"已选 N 条"` + **复制所选** button (`expo-clipboard`). Users can also long-press any single log entry to copy that entry immediately.
   - **Copy All:** Tapping **复制全部** copies all currently filtered/loaded formatted logs to the system clipboard with haptic + visual confirmation.
 
@@ -241,3 +241,11 @@ Pure iOS 18 System Settings Inset Grouped List style, ordered strictly from top 
 - **Stage List & On-Demand Raw Output:**
   - Lists pipeline stages in canonical order (`Prepare` → custom stages → `BeforeEnd` → `DebugDetection` → `End`) with status badges, durations, and symmetric `12pt` top/bottom row spacing inside hairline dividers.
   - Expanding a stage loads its sanitized plain-text `lines` on demand in a horizontally scrollable monospace viewer (`selectable`). Stages over `40` lines default to a collapsed summary (first `15` + omitted-count notice + last `20` lines); tapping **`展开全部`** expands vertically without height clipping to display all lines, **`收起摘要`** restores the summary, and **`复制本阶段`** copies the full stage log (`expo-clipboard`).
+
+---
+
+### 5.10 服务监控独立页面 (`status-monitor`)
+- **Entry & Navigation Header:** Pushed from the `display` button on `用量`. Uses the native opaque iOS 18 `<Stack>` header (`title: "服务监控"`), no `RefreshControl`.
+- **Address Card & Auto-Save:** URL input (`例如 https://mstat.top:8443`) auto-saves via Exchange (800ms debounce + immediate commit on blur/submit/unmount). A bottom status line reports the last update time or error/stale notice alongside an inline spinner while fetching.
+- **5-Second Foreground Polling:** Active only while the screen is focused and the app is foregrounded; skips ticks if a request is still in flight.
+- **Health Overview & Runs List:** Summary card shows the latest run status (`健康` / `恢复成功` / `恢复失败` / `执行失败` / `冷却中` / `演练（未执行）` / `无探测样本` / `已取消` / `未知`), current run state, 3-column metrics (success ratio, service uptime, last check), and an oldest-to-newest heartbeat bar, followed by an inset grouped list of up to 10 recent runs (time range, duration, healthy/unhealthy/attempts counts, and optional `error` / `stopCount`).

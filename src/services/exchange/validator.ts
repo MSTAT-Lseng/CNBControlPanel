@@ -7,6 +7,8 @@ import type {
   CreateAccountInput,
   MetricQuotaGroup,
   QuotaPackage,
+  ServerStatusSnapshot,
+  StatusMonitorConfigInput,
   UpdateAccountInput,
   UsageSnapshot,
   WorkspaceBuildLogQueryInput,
@@ -308,4 +310,80 @@ export function validateWorkspaceStageLogQuery(
       status: input.status?.trim() || undefined,
     },
   };
+}
+
+export const MAX_STATUS_MONITOR_URL_LENGTH = 2048;
+
+/**
+ * Validates the raw status monitor address typed by the user before persisting it.
+ * The raw (trimmed) text is stored so the input field is never rewritten while typing;
+ * an empty string clears the address.
+ */
+export function validateStatusMonitorConfigInput(
+  input: StatusMonitorConfigInput,
+): ValidationOutcome<StatusMonitorConfigInput> {
+  const baseUrl = typeof input.baseUrl === 'string' ? input.baseUrl.trim() : '';
+  if (baseUrl.length > MAX_STATUS_MONITOR_URL_LENGTH) {
+    return { valid: false, message: `监控地址长度不能超过 ${MAX_STATUS_MONITOR_URL_LENGTH} 个字符` };
+  }
+  if (/[\u0000-\u001F\u007F]/.test(baseUrl)) {
+    return { valid: false, message: '监控地址包含非法字符' };
+  }
+  return { valid: true, value: { baseUrl } };
+}
+
+/**
+ * Normalizes a user-typed monitor address into a plain http(s) base URL:
+ * defaults to https:// when no scheme is given, strips trailing slashes and an
+ * optional trailing `/api/status`, and rejects credentials, queries, and fragments.
+ */
+export function normalizeStatusMonitorBaseUrl(raw: string): ValidationOutcome<string> {
+  let value = raw.trim();
+  if (!value) {
+    return { valid: false, message: '请输入监控地址' };
+  }
+  if (value.length > MAX_STATUS_MONITOR_URL_LENGTH) {
+    return { valid: false, message: '监控地址过长' };
+  }
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    value = `https://${value}`;
+  }
+  if (!/^https?:\/\//i.test(value)) {
+    return { valid: false, message: '仅支持 http:// 或 https:// 地址' };
+  }
+  if (/[\s?#]/.test(value)) {
+    return { valid: false, message: '监控地址不能包含空格、查询参数或锚点' };
+  }
+
+  const schemeEnd = value.indexOf('://') + 3;
+  const pathStart = value.indexOf('/', schemeEnd);
+  const authority = pathStart === -1 ? value.slice(schemeEnd) : value.slice(schemeEnd, pathStart);
+  if (authority.includes('@')) {
+    return { valid: false, message: '监控地址中不能包含账号或密码' };
+  }
+  if (!/^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/.test(authority)) {
+    return { valid: false, message: '监控地址的主机名或端口无效' };
+  }
+
+  const scheme = value.slice(0, schemeEnd).toLowerCase();
+  let path = pathStart === -1 ? '' : value.slice(pathStart);
+  path = path.replace(/\/+$/, '').replace(/\/api\/status$/i, '').replace(/\/+$/, '');
+  return { valid: true, value: `${scheme}${authority}${path}` };
+}
+
+/**
+ * Light structural validation of a ServerStatusSnapshot returned by the Status Monitor Service.
+ */
+export function validateServerStatusSnapshot(
+  snapshot: ServerStatusSnapshot,
+): ValidationOutcome<ServerStatusSnapshot> {
+  if (
+    !snapshot ||
+    typeof snapshot.endpoint !== 'string' ||
+    !Number.isFinite(snapshot.fetchedAt) ||
+    !Array.isArray(snapshot.runs)
+  ) {
+    return { valid: false, message: '状态快照结构无效' };
+  }
+  return { valid: true, value: snapshot };
 }

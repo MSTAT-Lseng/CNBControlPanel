@@ -30,8 +30,8 @@
   - **Delete:** `deleteLogs({ ids })` / `clearLogs()`
   - **Time-Based Pruning:** `deleteExpiredLogs(cutoff, shouldRun)` deletes only rows older than the cutoff and rechecks the guard after database initialization.
 
-## B. Validation & Transactions (`validator.ts` & `transactions.ts`)
-Every transaction validates inputs before invoking `storage`, `parser`, or `workspace-parser`, logs start/success/failure, and emits state-change events to subscribed UI hooks:
+## B. Validation & Transactions (`validator.ts`, `transactions.ts`, `statusMonitor.ts`)
+Every transaction validates inputs before invoking `storage`, `parser`, `workspace-parser`, or `status-monitor`, logs start/success/failure, and emits state-change events to subscribed UI hooks:
 1. `listAccounts()` — merges `accounts` metadata + secret presence status; returns sanitized `AccountView` (`maskedCookie` for UI lists), while `getAccountForEdit(username)` returns `AccountEditorPayload` (`cookie` only when requested for editing).
 2. `createAccount({ username, cookie, remark })` — rejects empty `username`/`cookie` or duplicate `username`; persists account metadata + secret cookie.
 3. `updateAccount({ username, cookie, remark })` — rejects `username` modification; updates `cookie` and `remark`.
@@ -46,6 +46,8 @@ Every transaction validates inputs before invoking `storage`, `parser`, or `work
 12. `clearCacheAndLogs()` — clears `usage_cache` and `workspace_cache` via `storage.clearTable(...)`, resets `lastSyncedAt` to `null` on accounts (preserving accounts and settings), and calls `logger.clearLogs()`, then logs a fresh `I` entry confirming the reset.
 13. `exportAccounts()` — merges the `accounts` and `accounts_secrets` tables into a versioned `AccountBackupFile`; returns the plain object to UI (which writes/shares the file) and logs counts only, never Cookie values.
 14. `importAccounts(rawJson)` — parses and validates the backup (`backup.ts` + `validator.ts`): rejects malformed JSON, wrong `format`/`schemaVersion`, oversized files, invalid fields, and duplicate usernames; overwrites same-name accounts (cookie + remark, preserving local `createdAt`; new accounts start unsynced), clears affected `usage_cache`/`workspace_cache` entries and resets `lastSyncedAt` to `null`, and returns an `AccountImportSummary`. Any storage failure rolls back every applied profile/secret write. The operation is serialized against usage sync so a cookie replacement cannot race with a refresh.
+15. `getStatusMonitorConfig()` / `saveStatusMonitorConfig({ baseUrl })` (`statusMonitor.ts`) — reads/saves the trimmed user-entered monitor address in storage table `status_monitor` (key `'config'`); empty string clears the address; rejects control characters or values exceeding 2,048 characters.
+16. `fetchServerStatus(baseUrl)` (`statusMonitor.ts`) — normalizes the address (`normalizeStatusMonitorBaseUrl`: defaults missing scheme to `https://`, allows only `http://`/`https://`, strips trailing slashes and optional `/api/status`, rejects embedded credentials/queries/fragments), invokes `statusMonitor.fetchServerStatus`, validates the returned `ServerStatusSnapshot`, and emits transition-only logs (endpoint change, reachable <-> unreachable, or latest run status change) so 5-second UI polling does not flood the log database.
 
 ## C. Auto-Refresh Scheduler (`scheduler.ts`)
 - Listens to React Native `AppState` transitions (`'background' | 'inactive'` -> `'active'`).
